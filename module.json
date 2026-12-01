@@ -1,0 +1,22 @@
+{
+  "id": "cpr-companion-importer-dmbank",
+  "title": "Cyberpunk RED Companion Importer (DM Bank)",
+  "description": "Import characters and NPCs made in the Cyberpunk RED Companion (cyberpunkred.com and the mobile apps) onto DM Bank Night City Edition character and mook sheets. Based on aolkin's Cyberpunk RED Importer.",
+  "version": "0.1.0",
+  "compatibility": { "minimum": "13", "verified": "14", "maximum": "14" },
+  "authors": [
+    { "name": "Aaron Olkin (original Cyberpunk RED Importer)", "url": "https://github.com/aolkin/cyberpunkred-importer" },
+    { "name": "frigidtempers" }
+  ],
+  "relationships": {
+    "systems": [ { "id": "cyberpunk-red-core-dmbank", "type": "system" } ]
+  },
+  "esmodules": [ "scripts/module.js" ],
+  "styles": [ "styles/module.css" ],
+  "languages": [ { "lang": "en", "name": "English", "path": "languages/en.json" } ],
+  "url": "https://github.com/frigidtempers/cpr-companion-importer-dmbank",
+  "manifest": "https://raw.githubusercontent.com/frigidtempers/cpr-companion-importer-dmbank/main/module.json",
+  "download": "https://github.com/frigidtempers/cpr-companion-importer-dmbank/raw/main/dist/cpr-companion-importer-dmbank.zip",
+  "license": "LICENSE",
+  "readme": "README.md"
+}

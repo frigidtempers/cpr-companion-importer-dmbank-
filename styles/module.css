@@ -1,0 +1,11 @@
+.cci-dialog .cci-code { font-size: 1.4rem; letter-spacing: 0.3em; text-transform: uppercase; text-align: center; width: 100%; }
+.cci-dialog .cci-status { min-height: 1.6em; margin: 0.4em 0; text-align: center; font-weight: bold; }
+.cci-dialog .cci-status.bad { color: #e0474c; }
+.cci-dialog .cci-notes { font-size: 0.85rem; font-style: italic; opacity: 0.85; min-height: 1em; }
+.cci-dialog .cci-check { display: flex; gap: 0.5em; align-items: center; margin: 0.6em 0; font-size: 0.9rem; }
+.cci-dialog .cci-warn { font-size: 0.8rem; opacity: 0.75; }
+.cci-picker .cci-list { display: flex; flex-direction: column; gap: 0.25em; max-height: 320px; overflow-y: auto; margin: 0.5em 0; }
+.cci-picker .cci-row { display: flex; align-items: center; gap: 0.5em; }
+.cci-picker .cci-name { flex: 1; }
+.cci-picker .cci-meta { font-size: 0.8em; opacity: 0.65; }
+.cci-picker .cci-search input { flex: 1; }
