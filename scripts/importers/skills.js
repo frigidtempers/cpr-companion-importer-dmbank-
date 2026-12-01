@@ -150,11 +150,12 @@ function skillUpdate(actor, skillName, level) {
 const BLOCKED_SKILL_NAMES = ['MedicalTech', 'Surgery'];
 
 /** Sets skill levels in one batched update (DM Bank's sheet saves through the same document update). */
-export async function updateSkills(data, actor, isV2) {
+export async function updateSkills(data, actor, isV2, skipFamilies = new Set()) {
     const updates = [];
     const missing = [];
     if (isV2) {
         for (const [key, level] of Object.entries(data.skills ?? {})) {
+            if (skipFamilies.has(key)) continue; // set per named sub-skill instead
             const name = SKILL_NAME_MAP_V2[key] ?? key;
             const u = skillUpdate(actor, name, level);
             if (u) updates.push(u);

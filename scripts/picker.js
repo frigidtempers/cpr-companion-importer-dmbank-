@@ -3,7 +3,7 @@ const { DialogV2 } = foundry.applications.api;
 const esc = (s) => foundry.utils.escapeHTML ? foundry.utils.escapeHTML(String(s)) : String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 /**
- * @returns {Promise<object|null|"skip-all">} the chosen index entry, null to skip, or "skip-all".
+ * @returns {Promise<object|null|"skip-all"|"custom">} the chosen index entry, null to skip, "custom" or "skip-all".
  */
 export async function pickItem(itemName, itemType, candidates) {
     const rows = candidates.map((c, i) => `
@@ -13,7 +13,7 @@ export async function pickItem(itemName, itemType, candidates) {
             <span class="cci-meta">${esc(c.type)} · ${esc(c.label)}</span>
         </label>`).join("");
     const content = `
-        <p class="cci-ask">No exact match for <b>${esc(itemName)}</b> (${esc(itemType)}). Pick the closest item, or skip it.</p>
+        <p class="cci-ask">No exact match for <b>${esc(itemName)}</b> (${esc(itemType)}). Pick the closest item, add it as a custom item with its Companion name and details, or skip it.</p>
         ${candidates.length ? `<div class="cci-list">${rows}</div>` : `<p class="cci-none">Nothing close was found in your compendiums or world items.</p>`}
         <label class="cci-row cci-search">Or search by name: <input type="text" name="search" placeholder="Exact item name"></label>`;
     let result = null;
@@ -34,6 +34,7 @@ export async function pickItem(itemName, itemType, candidates) {
                         return v == null ? null : candidates[Number(v)];
                     },
                 },
+                { action: "custom", label: "Add as custom item", callback: () => "custom" },
                 { action: "skip", label: "Skip", callback: () => null },
                 { action: "skipall", label: "Skip all the rest", callback: () => "skip-all" },
             ],
@@ -41,7 +42,7 @@ export async function pickItem(itemName, itemType, candidates) {
     } catch (e) {
         return null;
     }
-    if (result?.search) {
+    if (result && typeof result === "object" && result.search) {
         const n = result.search.toLowerCase();
         const doc = game.items.find((i) => i.name.toLowerCase() === n);
         if (doc) return { name: doc.name, uuid: doc.uuid, type: doc.type };

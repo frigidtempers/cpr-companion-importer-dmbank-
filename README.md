@@ -18,16 +18,29 @@ item search.
 
 ## What gets imported
 
-- Name and handle, stats, HP and Humanity
-- Skill levels
-- Lifepath (player characters) or notes (NPCs)
-- Clothing, armor, gear, programs, weapons, ammo, cyberware and vehicles, matched by name against every Item
-  compendium and your world items. When there isn't an exact match, a window lists the closest items to pick from
-  (or type a name, skip it, or skip all the rest). No Quick Insert needed.
-- Cyberware can be installed straight away with the system's own install prompt (Humanity Loss rolled, static or none),
-  foundational pieces first. Untick it in the import window to install them yourself from the body scan.
+- Name and handle, stats, HP, Humanity (current and max)
+- Skill levels, including named skills: each language (the Companion's "Native" language is read from the
+  lifepath's Languages line, e.g. Japanese), Local Expert (Your Home), Play Instrument (Singing), Martial Arts
+  and Science. Missing ones are added from the system's compendiums.
+- Roles with their ranks (e.g. Rockerboy 4, Exec 2), and the Companion's role is made the active role
+- Eddies, Improvement Points and Reputation, each with a ledger line saying they came from the Companion
+- Lifepath (player characters) or notes (NPCs); languages go under Cultural Origin
+- Clothing, armor, gear, programs, weapons, ammo, cyberware and vehicles, with quantities and equipped/carried
+  state, matched by name against every Item compendium and your world items:
+  - Named items (Black Chrome exotics and branded gear) are looked up by their own name first.
+  - Very close names are taken automatically ("Grafted Muscle Bone Lace" → "Grafted Muscle and Bone Lace").
+  - Otherwise a window lists the closest items. Pick one, type a name, **Add as custom item** (keeps the
+    Companion name, description and stats), skip it, or skip all the rest. No Quick Insert needed.
+  - Two of the same cyberware in one export stay two items.
+- Custom items made in the Companion become gear with their name and description; any stat or skill modifiers
+  are written in the description to set up by hand.
+- Cyberware can be installed straight away with the system's own install prompt (Humanity Loss rolled, static
+  or none), foundational pieces first. Untick it in the import window to install them yourself from the body scan.
+- The Companion portrait becomes the actor and token image (saved to `companion-portraits/` in your Data folder;
+  needs permission to upload files).
 
-Stats are written last, so Humanity and EMP match the Companion even after Humanity Loss from installing.
+Stats are written last, so Humanity matches the Companion even after Humanity Loss from installing. With DM Bank's
+"EMP follows Humanity" setting on, EMP is then set from Humanity by the system (Humanity 62 → EMP 6).
 
 ## Settings
 
@@ -38,7 +51,8 @@ Stats are written last, so Humanity and EMP match the Companion even after Human
 
 - Custom skills and custom items from the Companion aren't created; they show up in the "Skipped" list.
 - Lifepath import reads the Companion's text, so unusual entries may land in Role Lifepath.
-- Role and rank aren't imported (the original importer doesn't either).
+- Items newer than the system's compendiums (recent DLC) aren't there to match; add them as custom items.
+- Critical injuries, vehicles' own stats and cyberdeck programs' slots aren't set.
 
 ## Credits
 

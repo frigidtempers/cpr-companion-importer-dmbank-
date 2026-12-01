@@ -5,6 +5,7 @@ import { updateLifepath } from "./importers/lifepath.js";
 import { updateStats } from "./importers/stats.js";
 import { updateSkills } from "./importers/skills.js";
 import { buildItemIndex, importItems, importItemsV2, installCyberware } from "./importers/items.js";
+import { importRoles, importSubSkills, importLedgers, importPortrait } from "./importers/extras.js";
 
 const MODULE_ID = "cpr-companion-importer-dmbank";
 const { DialogV2 } = foundry.applications.api;
@@ -67,19 +68,20 @@ export async function openImport(actor) {
         <input type="text" name="code" class="cci-code" maxlength="6" autocomplete="off" placeholder="ABC123" autofocus>
         <div class="cci-status">&nbsp;</div>
         <div class="cci-notes"></div>
+        <label class="cci-check"><input type="checkbox" name="portrait" ${game.user.can("FILES_UPLOAD") ? "checked" : "disabled"}> Use the Companion portrait for the actor and token${game.user.can("FILES_UPLOAD") ? "" : " (needs permission to upload files)"}</label>
         <label class="cci-check"><input type="checkbox" name="install" ${game.settings.get(MODULE_ID, "installCyberware") ? "checked" : ""}> Install cyberware after import (you'll get the system's install prompt for each piece)</label>
-        <p class="cci-warn">This overwrites stats, skills and lifepath on <b>${esc(actor.name)}</b>.</p>`;
+        <p class="cci-warn">This overwrites stats, skills, lifepath, roles, eddies and IP on <b>${esc(actor.name)}</b>.</p>`;
     openDialog = new DialogV2({
         window: { title: "Import from Cyberpunk RED Companion", icon: "fas fa-cloud-download-alt" },
         classes: ["cci-dialog"],
         content,
         buttons: [{
             action: "import", label: "Import character", icon: "fas fa-cloud-download-alt", default: true,
-            callback: (event, button) => ({ data: loaded, install: button.form.elements.install.checked }),
+            callback: (event, button) => ({ data: loaded, install: button.form.elements.install.checked, portrait: button.form.elements.portrait.checked }),
         }, { action: "cancel", label: "Cancel" }],
         submit: async (result) => {
             if (!result?.data) return;
-            await importCharacter(result.data, actor, { install: result.install });
+            await importCharacter(result.data, actor, { install: result.install, portrait: result.portrait });
         },
     });
     await openDialog.render({ force: true });
@@ -123,7 +125,7 @@ function usesMookSheet(actor) {
 }
 
 /** Runs the import in the same order as the original importer: lifepath, skills, items, cyberware, then stats. */
-export async function importCharacter(data, actor, { install = true } = {}) {
+export async function importCharacter(data, actor, { install = true, portrait: portraitOn = true } = {}) {
     if (!["character", "mook"].includes(actor.type)) return ui.notifications.error("Only characters and mooks can be imported onto.");
     const who = `${data.handle || data.name}`;
     const isV2 = isV2Character(data);
@@ -134,16 +136,22 @@ export async function importCharacter(data, actor, { install = true } = {}) {
     try {
         ui.notifications.info(`Importing ${who}…`);
         await updateLifepath(data, actor);
-        await updateSkills(data, actor, isV2);
+        if (isV2) await importRoles(data, actor);
+        const subFamilies = isV2 ? await importSubSkills(data, actor) : new Set();
+        await updateSkills(data, actor, isV2, subFamilies);
         await buildItemIndex();
-        let created = [], missing = [];
-        if (isV2) ({ created, missing } = await importItemsV2(data, actor));
+        let created = [], missing = [], custom = [];
+        if (isV2) ({ created, missing, custom } = await importItemsV2(data, actor));
         else created = await importItems(data, actor);
         if (install && created.some((i) => i?.type === "cyberware")) await installCyberware(actor, created);
+        if (isV2) await importLedgers(data, actor);
         // Last, so Humanity and EMP match the Companion even after Humanity Loss from installing.
         await updateStats(data, actor, isV2);
+        let portrait = false;
+        if (portraitOn) portrait = await importPortrait(data, actor).catch((e) => { console.warn(`${MODULE_ID} | portrait`, e); return false; });
+        if (custom.length) ui.notifications.info(`Added as custom gear: ${custom.join(", ")}. Check their effects by hand.`, { permanent: true });
         if (missing.length) ui.notifications.warn(`Skipped: ${missing.join(", ")}`, { permanent: true });
-        ui.notifications.info(`Imported ${who}.${install ? "" : " Cyberware was added but not installed."}`);
+        ui.notifications.info(`Imported ${who}.${install ? "" : " Cyberware was added but not installed."}${portrait ? " Portrait added." : ""}`);
     } catch (e) {
         console.error(`${MODULE_ID} | import failed`, e);
         ui.notifications.error(`Import of ${who} failed: ${e.message ?? e}`);

@@ -37,7 +37,7 @@ export async function updateLifepath(data, actor) {
     const identifyingFeatures = (data.identifying_features ?? data.identifyingFeatures ?? "").split("\n\n");
     const background = (data.background ?? "").split("\n\n");
     const roleLifePath = [];
-    const lifepath = [...identifyingFeatures, ...background].reduce((acc, item) => {
+    const lifepath = [...identifyingFeatures, ...background].map((s) => s.trim()).filter(Boolean).reduce((acc, item) => {
         const bits = item.split("\n");
         const label = bits[0];
         const match = Object.entries(LIFEPATH_FIELDS).find(([attr, regex]) => regex.test(label));
@@ -48,6 +48,11 @@ export async function updateLifepath(data, actor) {
         }
         return acc;
     }, {});
+    // DM Bank has no Languages box: add them under Cultural Origin.
+    if (lifepath.languages) {
+        lifepath.culturalOrigin = [lifepath.culturalOrigin, `Languages: ${lifepath.languages}`].filter(Boolean).join("\n");
+        delete lifepath.languages;
+    }
     lifepath['personality'] = data.personality;
     lifepath['roleLifepath'] = roleLifePath.join("\n\n");
 

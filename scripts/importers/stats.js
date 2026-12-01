@@ -45,7 +45,7 @@ export async function updateStats(data, actor, isV2) {
 
     const derivedStats = {
         hp: { value: data.health, max: data.health },
-        humanity: { value: data.humanity, max: data.humanity }
+        humanity: { value: data.humanity, max: data.maxHumanity ?? data.humanity }
     };
 
     console.debug('Updating stats', stats, derivedStats);

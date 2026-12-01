@@ -368,7 +368,7 @@ CLOTHING_STYLES.map((styleName, styleIndex) => {
 
 /* ---------- index of every item Foundry knows about ---------- */
 
-const norm = (s) => String(s ?? "").toLowerCase().replace(/[-_/]/g, " ").replace(/[^a-z0-9()∑β ]+/g, "").replace(/\s+/g, " ").trim();
+const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[-_/]/g, " ").replace(/[^a-z0-9()∑β ]+/g, "").replace(/\s+/g, " ").trim();
 let INDEX = null;
 
 /** Builds (once per import) a list of { name, n, type, uuid, pack, label } for world items and all Item compendiums. */
@@ -420,7 +420,7 @@ function closest(name, itemType, count = 8) {
 }
 
 /** Finds the Foundry item for a Companion item: exact name, then the importer's name fixes, then asks. */
-async function findItem(itemName, itemType, state, depth = 0) {
+async function findItem(itemName, itemType, state, depth = 0, display = itemName) {
     const normalized = normalizeItemName(itemName, itemType);
     const exact = exactMatches(normalized, itemType);
     const want = SYSTEM_TYPE[itemType];
@@ -431,23 +431,29 @@ async function findItem(itemName, itemType, state, depth = 0) {
         if (r) return r;
     }
     if (depth === 0) {
-        const unbranded = removeBrand(normalized);
+        const unbranded = /^[A-Z]/.test(normalized) ? removeBrand(normalized) : "";
         if (unbranded && unbranded !== normalized) {
             const hit = exactMatches(normalizeItemName(unbranded, itemType), itemType);
             if (hit.length) return hit[0];
         }
     }
     if (depth > 0) return null;
+    const near = closest(normalized, itemType);
+    // "Grafted Muscle Bone Lace" vs "Grafted Muscle and Bone Lace": close enough to take without asking.
+    if (near[0] && near[0].type === want && similarity(norm(normalized), near[0].n) >= 0.88 && (!near[1] || similarity(norm(normalized), near[1].n) < 0.88)) return near[0];
     if (state.skipAll) return null;
-    const choice = await pickItem(itemName, itemType, closest(normalized, itemType));
+    const choice = await pickItem(display, itemType, near);
     if (choice === "skip-all") { state.skipAll = true; return null; }
+    if (choice === "custom") return { custom: true };
     return choice ?? null;
 }
 
-async function addOrUpdate(actor, entry, quantity) {
+async function addOrUpdate(actor, entry, quantity, opts = {}) {
     const existing = actor.items.getName(entry.name);
-    if (existing) {
-        if (quantity !== undefined) await existing.update({ "system.amount": quantity });
+    // Items already on the sheet before this import are updated, not doubled; a second copy of the
+    // same cyberware in one export (two Grafted Muscle and Bone Lace) is added as its own item.
+    if (existing && !(opts.state?.added?.has(entry.name) && existing.type === "cyberware")) {
+        if (quantity !== undefined && existing.type !== "cyberware") await existing.update({ "system.amount": quantity });
         return null;
     }
     const doc = await fromUuid(entry.uuid);
@@ -455,7 +461,9 @@ async function addOrUpdate(actor, entry, quantity) {
     const data = doc.toObject();
     delete data._id;
     if (quantity !== undefined && data.system && "amount" in data.system) data.system.amount = quantity;
+    if (opts.equipped !== undefined && data.system && "equipped" in data.system) data.system.equipped = opts.equipped ? "equipped" : "carried";
     const [created] = await actor.createEmbeddedDocuments("Item", [data]);
+    opts.state?.added?.add(entry.name);
     return created;
 }
 
@@ -611,18 +619,61 @@ function isExactMatch(searchResult, targetName, itemType) {
 
 /** Imports v2 items; returns { created, missing }. Cyberware comes back in created so it can be installed. */
 export async function importItemsV2(data, actor) {
-    const state = { skipAll: false };
-    const created = [], missing = [];
+    const state = { skipAll: false, added: new Set() };
+    const created = [], missing = [], custom = [];
     for (const key of ITEMS_KEYS) {
+        const itemType = key.replace(/s$/, "");
         for (const item of Object.values(data[key] ?? {})) {
+            // Custom items made in the Companion: add them as plain gear with their name and description.
+            if (item.type === "CustomItem") {
+                const doc = await createCustomItem(actor, item);
+                if (doc) { created.push(doc); custom.push(doc.name); }
+                continue;
+            }
+            // Named items (Black Chrome exotics like "Rostović DB-2 Satara Shotgun") try their own name first.
+            let entry = null;
+            // (Not for plain items with a quality: "Assault Rifle" + Excellent must find "Assault Rifle (Excellent)".)
+            const plainWithQuality = item.quality && item.quality !== "Standard" && !item.description;
+            if (item.name && !plainWithQuality) entry = await findItem(item.name, itemType, state, 1);
             const name = extractItemName(item);
-            const entry = await findItem(name, key.replace(/s$/, ""), state);
-            if (!entry) { missing.push(name); continue; }
-            const doc = await addOrUpdate(actor, entry, item.quantity);
+            if (!entry) entry = await findItem(name, itemType, state, 0, item.name || name);
+            if (entry?.custom) {
+                const doc = await createCustomItem(actor, { ...item, name: item.name || name }, SYSTEM_TYPE[itemType] ?? "gear");
+                if (doc) { created.push(doc); custom.push(doc.name); }
+                continue;
+            }
+            if (!entry) { missing.push(item.name || name); continue; }
+            const doc = await addOrUpdate(actor, entry, item.quantity, { state, equipped: item.equipped });
             if (doc) created.push(doc);
         }
     }
-    return { created, missing };
+    return { created, missing, custom };
+}
+
+async function createCustomItem(actor, item, type = "gear") {
+    const name = item.name?.trim() || "Custom Item";
+    if (actor.items.getName(name)) return null;
+    const notes = [item.description, item.longDescription].filter(Boolean).join("\n\n");
+    const mods = item.modifier ?? {};
+    const bits = [];
+    for (const [k, v] of Object.entries(mods.modifyStatsBy ?? {})) bits.push(`${k} ${v > 0 ? "+" : ""}${v}`);
+    for (const [k, v] of Object.entries(mods.modifySkillsBy ?? {})) bits.push(`${k.replace(/([a-z])([A-Z])/g, "$1 $2")} ${v > 0 ? "+" : ""}${v}`);
+    const stats = [];
+    if (item.damage) stats.push(`Damage ${item.damage}d6`);
+    if (item.rateOfFire) stats.push(`ROF ${item.rateOfFire}`);
+    if (item.magazineSize) stats.push(`Magazine ${item.magazineSize}`);
+    if (item.handsRequired) stats.push(`Hands ${item.handsRequired}`);
+    if (item.stoppingPowerMax) stats.push(`SP ${item.stoppingPowerMax}`);
+    if (item.humanityLoss) stats.push(`Humanity Loss ${item.humanityLoss}`);
+    if (item.quality && item.quality !== "Standard") stats.push(`${item.quality} quality`);
+    if (stats.length) bits.unshift(...stats);
+    const html = [notes && `<p>${foundry.utils.escapeHTML?.(notes) ?? notes}</p>`.replaceAll("\n", "<br>"),
+        bits.length && `<p><b>From the Companion:</b> ${bits.join(", ")} (set these on the item by hand)</p>`].filter(Boolean).join("");
+    const [doc] = await actor.createEmbeddedDocuments("Item", [{
+        name, type, img: "icons/svg/item-bag.svg",
+        system: { description: { value: html }, ...(type === "cyberware" ? {} : { amount: item.quantity ?? 1, equipped: item.equipped ? "equipped" : "carried" }) },
+    }]);
+    return doc;
 }
 
 /** Installs cyberware with the system's own prompt (Humanity Loss, slots): foundational pieces first. */
