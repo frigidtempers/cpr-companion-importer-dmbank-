@@ -2,7 +2,7 @@
 // Tables and name normalisation adapted from aolkin/cyberpunkred-importer (MIT).
 // Item lookup is built in (no Quick Insert): an index of every Item compendium plus world items.
 
-import { pickItem } from "../picker.js";
+import { pickItem, askCemk } from "../picker.js";
 
 const sys = () => game.system.id;
 const V1_PACKS = {
@@ -368,6 +368,14 @@ CLOTHING_STYLES.map((styleName, styleIndex) => {
 
 /* ---------- index of every item Foundry knows about ---------- */
 
+// Companion names that are the same item under another name in the system.
+const ALIASES = { "carryall bag": "Carryall" };
+
+// Weight/grade words that make a different item (Light Metalgear is not Metalgear; Heavy Armorjack is not Light).
+const GRADE = ["light", "medium", "heavy", "very", "poor", "excellent", "superheavy"];
+const grades = (n) => GRADE.filter((g) => new RegExp(`(^|[ (])${g}([ )]|$)`).test(n)).sort().join(",");
+const sameGrade = (a, b) => grades(a) === grades(b);
+
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[-_/]/g, " ").replace(/[^a-z0-9()∑β ]+/g, "").replace(/\s+/g, " ").trim();
 let INDEX = null;
 
@@ -415,13 +423,15 @@ function similarity(a, b) {
 
 function closest(name, itemType, count = 8) {
     const n = norm(name), want = SYSTEM_TYPE[itemType];
-    return INDEX.map((e) => ({ e, s: similarity(n, e.n) + (e.type === want ? 0.08 : 0) }))
+    return INDEX.filter((e) => !["armor", "weapon"].includes(e.type) || sameGrade(n, e.n))
+        .map((e) => ({ e, s: similarity(n, e.n) + (e.type === want ? 0.08 : 0) }))
         .filter((x) => x.s > 0.3).sort((a, b) => b.s - a.s).slice(0, count).map((x) => x.e);
 }
 
 /** Finds the Foundry item for a Companion item: exact name, then the importer's name fixes, then asks. */
 async function findItem(itemName, itemType, state, depth = 0, display = itemName) {
-    const normalized = normalizeItemName(itemName, itemType);
+    const aliased = ALIASES[norm(itemName)] ?? itemName;
+    const normalized = normalizeItemName(aliased, itemType);
     const exact = exactMatches(normalized, itemType);
     const want = SYSTEM_TYPE[itemType];
     if (exact.length === 1 || (exact.length > 1 && exact.filter((e) => e.type === want).length === 1)) return exact.find((e) => e.type === want) ?? exact[0];
@@ -433,15 +443,17 @@ async function findItem(itemName, itemType, state, depth = 0, display = itemName
     if (depth === 0) {
         const unbranded = /^[A-Z]/.test(normalized) ? removeBrand(normalized) : "";
         if (unbranded && unbranded !== normalized) {
-            const hit = exactMatches(normalizeItemName(unbranded, itemType), itemType);
+            const hit = exactMatches(normalizeItemName(unbranded, itemType), itemType).filter((e) => sameGrade(norm(normalized), e.n));
             if (hit.length) return hit[0];
         }
     }
     if (depth > 0) return null;
     const near = closest(normalized, itemType);
     // "Grafted Muscle Bone Lace" vs "Grafted Muscle and Bone Lace": close enough to take without asking.
-    if (near[0] && near[0].type === want && similarity(norm(normalized), near[0].n) >= 0.88 && (!near[1] || similarity(norm(normalized), near[1].n) < 0.88)) return near[0];
+    if (near[0] && near[0].type === want && sameGrade(norm(normalized), near[0].n) && similarity(norm(normalized), near[0].n) >= 0.88 && (!near[1] || similarity(norm(normalized), near[1].n) < 0.88)) return near[0];
     if (state.skipAll) return null;
+    // No match: the 2045 compendiums don't have Edgerunners Mission Kit gear, which this table leaves out.
+    if (await askCemk(display, itemType)) { state.cemk?.push(display); return null; }
     const choice = await pickItem(display, itemType, near);
     if (choice === "skip-all") { state.skipAll = true; return null; }
     if (choice === "custom") return { custom: true };
@@ -619,7 +631,7 @@ function isExactMatch(searchResult, targetName, itemType) {
 
 /** Imports v2 items; returns { created, missing }. Cyberware comes back in created so it can be installed. */
 export async function importItemsV2(data, actor) {
-    const state = { skipAll: false, added: new Set() };
+    const state = { skipAll: false, added: new Set(), cemk: [] };
     const created = [], missing = [], custom = [];
     for (const key of ITEMS_KEYS) {
         const itemType = key.replace(/s$/, "");
@@ -636,18 +648,19 @@ export async function importItemsV2(data, actor) {
             const plainWithQuality = item.quality && item.quality !== "Standard" && !item.description;
             if (item.name && !plainWithQuality) entry = await findItem(item.name, itemType, state, 1);
             const name = extractItemName(item);
-            if (!entry) entry = await findItem(name, itemType, state, 0, item.name || name);
+            const shown = item.name || name.charAt(0).toUpperCase() + name.slice(1);
+            if (!entry) entry = await findItem(name, itemType, state, 0, shown);
             if (entry?.custom) {
-                const doc = await createCustomItem(actor, { ...item, name: item.name || name }, SYSTEM_TYPE[itemType] ?? "gear");
+                const doc = await createCustomItem(actor, { ...item, name: shown }, SYSTEM_TYPE[itemType] ?? "gear");
                 if (doc) { created.push(doc); custom.push(doc.name); }
                 continue;
             }
-            if (!entry) { missing.push(item.name || name); continue; }
+            if (!entry) { if (!state.cemk.includes(shown)) missing.push(shown); continue; }
             const doc = await addOrUpdate(actor, entry, item.quantity, { state, equipped: item.equipped });
             if (doc) created.push(doc);
         }
     }
-    return { created, missing, custom };
+    return { created, missing, custom, cemk: state.cemk };
 }
 
 async function createCustomItem(actor, item, type = "gear") {

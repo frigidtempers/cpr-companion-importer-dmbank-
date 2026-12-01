@@ -28,8 +28,11 @@ item search.
 - Clothing, armor, gear, programs, weapons, ammo, cyberware and vehicles, with quantities and equipped/carried
   state, matched by name against every Item compendium and your world items:
   - Named items (Black Chrome exotics and branded gear) are looked up by their own name first.
+  - Some Companion names are known aliases (Carryall Bag → Carryall).
+  - Armor and weapons only match the same grade: Light Metalgear never becomes Metalgear, Heavy Armorjack never Light.
   - Very close names are taken automatically ("Grafted Muscle Bone Lace" → "Grafted Muscle and Bone Lace").
-  - Otherwise a window lists the closest items. Pick one, type a name, **Add as custom item** (keeps the
+  - When nothing matches, it first asks whether the item is from the **Cyberpunk Edgerunners Mission Kit**; CEMK
+    items are left out (listed at the end). Otherwise a window lists the closest items. Pick one, type a name, **Add as custom item** (keeps the
     Companion name, description and stats), skip it, or skip all the rest. No Quick Insert needed.
   - Two of the same cyberware in one export stay two items.
 - Custom items made in the Companion become gear with their name and description; any stat or skill modifiers

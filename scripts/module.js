@@ -140,8 +140,8 @@ export async function importCharacter(data, actor, { install = true, portrait: p
         const subFamilies = isV2 ? await importSubSkills(data, actor) : new Set();
         await updateSkills(data, actor, isV2, subFamilies);
         await buildItemIndex();
-        let created = [], missing = [], custom = [];
-        if (isV2) ({ created, missing, custom } = await importItemsV2(data, actor));
+        let created = [], missing = [], custom = [], cemk = [];
+        if (isV2) ({ created, missing, custom, cemk } = await importItemsV2(data, actor));
         else created = await importItems(data, actor);
         if (install && created.some((i) => i?.type === "cyberware")) await installCyberware(actor, created);
         if (isV2) await importLedgers(data, actor);
@@ -150,6 +150,7 @@ export async function importCharacter(data, actor, { install = true, portrait: p
         let portrait = false;
         if (portraitOn) portrait = await importPortrait(data, actor).catch((e) => { console.warn(`${MODULE_ID} | portrait`, e); return false; });
         if (custom.length) ui.notifications.info(`Added as custom gear: ${custom.join(", ")}. Check their effects by hand.`, { permanent: true });
+        if (cemk.length) ui.notifications.info(`Left out (CEMK): ${cemk.join(", ")}`);
         if (missing.length) ui.notifications.warn(`Skipped: ${missing.join(", ")}`, { permanent: true });
         ui.notifications.info(`Imported ${who}.${install ? "" : " Cyberware was added but not installed."}${portrait ? " Portrait added." : ""}`);
     } catch (e) {

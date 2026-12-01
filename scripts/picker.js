@@ -55,3 +55,19 @@ export async function pickItem(itemName, itemType, candidates) {
     }
     return result ?? null;
 }
+
+/** Asks whether an unmatched item is from the Cyberpunk Edgerunners Mission Kit (those are skipped). */
+export async function askCemk(itemName, itemType) {
+    try {
+        return await DialogV2.confirm({
+            window: { title: "Companion import: CEMK item?" },
+            content: `<p><b>${esc(itemName)}</b> (${esc(itemType)}) isn't in your compendiums.</p>
+                <p>Is it an item from the <b>Cyberpunk Edgerunners Mission Kit</b>? CEMK items are left out of the import.</p>`,
+            yes: { label: "Yes, CEMK: skip it" },
+            no: { label: "No, let me pick", default: true },
+            rejectClose: false,
+        }) === true;
+    } catch (e) {
+        return false;
+    }
+}
