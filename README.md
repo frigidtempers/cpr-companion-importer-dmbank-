@@ -45,16 +45,29 @@ item search.
 Stats are written last, so Humanity matches the Companion even after Humanity Loss from installing. With DM Bank's
 "EMP follows Humanity" setting on, EMP is then set from Humanity by the system (Humanity 62 → EMP 6).
 
+## Companion Items compendium (optional, private data)
+
+If your GM has a private Companion items data file (`cpr-companion-data/companion-items.json` in the Data folder),
+the module offers to build a world compendium, **Companion Items**, on the next load. It has every item in the
+Companion's catalog (weapons, armor, cyberware, gear, drugs, cyberdecks, programs, vehicles and upgrades) with the
+Companion's descriptions and stats, sorted into folders. Items your system already has are copies of the system's
+own item (same mechanics), with the Companion's text. The importer then finds DLC items without asking, and knows
+which items come from the Edgerunners Mission Kit so it can offer to skip them.
+
+The data file is not part of this module and is not distributed with it. Rebuild any time from
+**Configure Settings → Companion Items compendium → Build or rebuild**.
+
 ## Settings
 
 - **Install cyberware after import** (per player): the default for the tick box in the import window.
 - **Players can import** (world): players can import onto actors they own. Off: GM only.
+- **Companion items data file** (world): where the private data file is. Default `cpr-companion-data/companion-items.json`.
 
 ## Known limits
 
 - Custom skills and custom items from the Companion aren't created; they show up in the "Skipped" list.
 - Lifepath import reads the Companion's text, so unusual entries may land in Role Lifepath.
-- Items newer than the system's compendiums (recent DLC) aren't there to match; add them as custom items.
+- Without the Companion Items compendium, items newer than the system's compendiums (recent DLC) aren't there to match; add them as custom items.
 - Critical injuries, vehicles' own stats and cyberdeck programs' slots aren't set.
 
 ## Credits

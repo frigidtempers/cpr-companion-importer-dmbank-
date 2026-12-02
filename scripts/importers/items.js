@@ -384,8 +384,9 @@ export async function buildItemIndex() {
     const entries = [];
     for (const it of game.items) entries.push({ name: it.name, n: norm(it.name), type: it.type, uuid: it.uuid, pack: null, label: "World" });
     for (const pack of game.packs.filter((p) => p.documentName === "Item")) {
-        const idx = await pack.getIndex({ fields: ["type"] });
-        for (const e of idx) entries.push({ name: e.name, n: norm(e.name), type: e.type, uuid: e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}`, pack: pack.collection, label: pack.metadata.label });
+        const idx = await pack.getIndex({ fields: ["type", "flags.cpr-companion-importer-dmbank.companionSource"] });
+        for (const e of idx) entries.push({ name: e.name, n: norm(e.name), type: e.type, uuid: e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}`, pack: pack.collection, label: pack.metadata.label,
+            source: e.flags?.["cpr-companion-importer-dmbank"]?.companionSource ?? null });
     }
     INDEX = entries;
     return entries;
@@ -397,7 +398,7 @@ const SYSTEM_TYPE = { clothing: "clothing", armor: "armor", gear: "gear", progra
 /** Prefer the right item type, then world items, then the system's core packs, then anything else. */
 function rank(list, itemType) {
     const want = SYSTEM_TYPE[itemType];
-    const score = (e) => (e.type === want ? 0 : 10) + (e.pack == null ? 0 : e.pack.startsWith(`${sys()}.core_`) ? 1 : e.pack.startsWith(`${sys()}.`) ? 2 : 3);
+    const score = (e) => (e.type === want ? 0 : 10) + (e.pack == null ? 0 : e.pack.startsWith(`${sys()}.core_`) ? 1 : e.pack.startsWith(`${sys()}.`) ? 2 : e.pack === "world.companion-items" ? 2.5 : 3);
     return [...list].sort((a, b) => score(a) - score(b));
 }
 
@@ -656,6 +657,10 @@ export async function importItemsV2(data, actor) {
                 continue;
             }
             if (!entry) { if (!state.cemk.includes(shown)) missing.push(shown); continue; }
+            // The Companion Items compendium knows which items come from the Edgerunners Mission Kit (a 2045 product).
+            if (entry.source === "Edgerunners Mission Kit" && !INDEX.some((e) => e.n === entry.n && e.source !== "Edgerunners Mission Kit")) {
+                if (await askCemk(shown, itemType, true)) { state.cemk.push(shown); continue; }
+            }
             const doc = await addOrUpdate(actor, entry, item.quantity, { state, equipped: item.equipped });
             if (doc) created.push(doc);
         }

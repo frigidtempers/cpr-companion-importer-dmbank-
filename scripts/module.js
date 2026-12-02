@@ -6,6 +6,7 @@ import { updateStats } from "./importers/stats.js";
 import { updateSkills } from "./importers/skills.js";
 import { buildItemIndex, importItems, importItemsV2, installCyberware } from "./importers/items.js";
 import { importRoles, importSubSkills, importLedgers, importPortrait } from "./importers/extras.js";
+import { registerCompendiumSettings, offerCompendium } from "./compendium.js";
 
 const MODULE_ID = "cpr-companion-importer-dmbank";
 const { DialogV2 } = foundry.applications.api;
@@ -25,11 +26,13 @@ Hooks.once("init", () => {
         hint: "Let players import onto characters they own. Otherwise only the GM sees the Import button.",
         scope: "world", config: true, type: Boolean, default: true,
     });
+    registerCompendiumSettings();
 });
 
 Hooks.once("ready", () => {
     if (game.system.id !== "cyberpunk-red-core-dmbank")
         ui.notifications.warn("Cyberpunk RED Companion Importer (DM Bank) is made for the DM Bank Night City Edition system.");
+    offerCompendium();
 });
 
 function canImport(actor) {
