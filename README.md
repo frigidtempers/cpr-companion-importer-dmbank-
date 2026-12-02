@@ -54,6 +54,13 @@ Companion's descriptions and stats, sorted into folders. Items your system alrea
 own item (same mechanics), with the Companion's text. The importer then finds DLC items without asking, and knows
 which items come from the Edgerunners Mission Kit so it can offer to skip them.
 
+### Bioexotic and FantaForm packages
+
+Package items (in the compendium's *Bioexotic Packages* folder) list their cyberware. Drop one on a character and the
+module offers to install it: it adds every piece, installs each into the right limb, eye, cyberaudio suite or chipware
+socket, and takes the package's Humanity Loss once instead of each piece's. Pieces the character already has are skipped
+and lower the loss by 2 each (4 for Borgware). A whispered chat card lists anything that couldn't be installed.
+
 The data file is not part of this module and is not distributed with it. Rebuild any time from
 **Configure Settings → Companion Items compendium → Build or rebuild**.
 

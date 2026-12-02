@@ -7,6 +7,7 @@ import { updateSkills } from "./importers/skills.js";
 import { buildItemIndex, importItems, importItemsV2, installCyberware } from "./importers/items.js";
 import { importRoles, importSubSkills, importLedgers, importPortrait } from "./importers/extras.js";
 import { registerCompendiumSettings, offerCompendium } from "./compendium.js";
+import { registerPackageHook } from "./packages.js";
 
 const MODULE_ID = "cpr-companion-importer-dmbank";
 const { DialogV2 } = foundry.applications.api;
@@ -27,6 +28,7 @@ Hooks.once("init", () => {
         scope: "world", config: true, type: Boolean, default: true,
     });
     registerCompendiumSettings();
+    registerPackageHook();
 });
 
 Hooks.once("ready", () => {
