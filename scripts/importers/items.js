@@ -667,6 +667,13 @@ export async function importItemsV2(data, actor) {
         for (const item of Object.values(data[key] ?? {})) {
             // Custom items made in the Companion: add them as plain gear with their name and description.
             if (item.type === "CustomItem") {
+                // A custom item named after a catalog item ("Husafell" -> Húsafell Hydraulic Underjack): offer the real one.
+                const real = catalogForCustom(item.name);
+                if (real && await askUseCatalog(item.name, real)) {
+                    const doc = await addOrUpdate(actor, real, item.quantity, { state, equipped: item.equipped });
+                    if (doc) created.push(doc);
+                    continue;
+                }
                 const doc = await createCustomItem(actor, item);
                 if (doc) { created.push(doc); custom.push(doc.name); }
                 continue;
@@ -697,6 +704,31 @@ export async function importItemsV2(data, actor) {
         }
     }
     return { created, missing, custom, cemk: state.cemk };
+}
+
+/** The one catalog item a custom item's name points to: same name, or its name is the start of exactly one item's name. */
+function catalogForCustom(name) {
+    const n = norm(name);
+    if (n.length < 4) return null;
+    const exact = rank(INDEX.filter((e) => e.n === n), "gear");
+    if (exact.length) return exact[0];
+    const starts = INDEX.filter((e) => e.n.startsWith(n + " "));
+    const names = [...new Set(starts.map((e) => e.n))];
+    return names.length === 1 ? rank(starts, "gear")[0] : null;
+}
+
+async function askUseCatalog(customName, entry) {
+    const esc = (t) => foundry.utils.escapeHTML?.(String(t)) ?? String(t);
+    try {
+        return await foundry.applications.api.DialogV2.confirm({
+            window: { title: "Companion import: custom item" },
+            content: `<p><b>${esc(customName)}</b> is a custom item in the Companion.</p>
+                <p>Is it <b>${esc(entry.name)}</b>${entry.source ? ` (${esc(entry.source)})` : ""}? Yes adds that item instead of a blank custom one.</p>`,
+            yes: { label: `Use ${esc(entry.name)}`, default: true },
+            no: { label: "Keep it custom" },
+            rejectClose: false,
+        });
+    } catch { return false; }
 }
 
 async function createCustomItem(actor, item, type = "gear") {
