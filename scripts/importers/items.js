@@ -406,8 +406,14 @@ function exactMatches(name, itemType) {
     const n = norm(name);
     let hits = INDEX.filter((e) => e.n === n);
     if (!hits.length && itemType === "armor") {
-        const alt = n.replace(/ (armor|body)$/, " (body)");
-        hits = INDEX.filter((e) => e.n === alt);
+        // The export says "Light Metalgear Body" / "... Head"; the system says "(Body)" / "(Head)";
+        // the Companion's store (and the Companion Items compendium) says "Armor" / "Helmet".
+        const m = n.match(/^(.*?) (\(body\)|\(head\)|body|head|armor|helmet)$/);
+        if (m) {
+            const head = /head|helmet/.test(m[2]);
+            const alts = head ? [`${m[1]} (head)`, `${m[1]} helmet`, `${m[1]} head`] : [`${m[1]} (body)`, `${m[1]} armor`, `${m[1]} body`, m[1]];
+            hits = INDEX.filter((e) => alts.includes(e.n));
+        }
     }
     return rank(hits, itemType);
 }
