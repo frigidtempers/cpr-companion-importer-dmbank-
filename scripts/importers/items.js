@@ -415,6 +415,11 @@ function exactMatches(name, itemType) {
             hits = INDEX.filter((e) => alts.includes(e.n));
         }
     }
+    // Spacing differs between the Companion and the system ("Personal Care Pak" / "Personal CarePak").
+    if (!hits.length) {
+        const c = n.replace(/[ ()]/g, "");
+        hits = INDEX.filter((e) => e.n.replace(/[ ()]/g, "") === c);
+    }
     return rank(hits, itemType);
 }
 
