@@ -384,9 +384,14 @@ export async function buildItemIndex() {
     const entries = [];
     for (const it of game.items) entries.push({ name: it.name, n: norm(it.name), type: it.type, uuid: it.uuid, pack: null, label: "World" });
     for (const pack of game.packs.filter((p) => p.documentName === "Item")) {
-        const idx = await pack.getIndex({ fields: ["type", "flags.cpr-companion-importer-dmbank.companionSource"] });
-        for (const e of idx) entries.push({ name: e.name, n: norm(e.name), type: e.type, uuid: e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}`, pack: pack.collection, label: pack.metadata.label,
-            source: e.flags?.["cpr-companion-importer-dmbank"]?.companionSource ?? null });
+        const idx = await pack.getIndex({ fields: ["type", "flags.cpr-companion-importer-dmbank.companionSource", "flags.cpr-companion-importer-dmbank.companionId"] });
+        for (const e of idx) {
+            const f = e.flags?.["cpr-companion-importer-dmbank"];
+            // companionId looks like "gear:PersonalCarePak" or "ammo:BasicRifle:Rifle"; the export's item.type is "PersonalCarePak".
+            const [kind, id] = (f?.companionId ?? "").split(":");
+            entries.push({ name: e.name, n: norm(e.name), type: e.type, uuid: e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}`, pack: pack.collection, label: pack.metadata.label,
+                source: f?.companionSource ?? null, cid: id ? id.toLowerCase() : null, ckind: kind || null });
+        }
     }
     INDEX = entries;
     return entries;
@@ -421,6 +426,18 @@ function exactMatches(name, itemType) {
         hits = INDEX.filter((e) => e.n.replace(/[ ()]/g, "") === c);
     }
     return rank(hits, itemType);
+}
+
+// Export keys -> the kinds used in the Companion Items compendium's companionId.
+const CID_KIND = { clothing: ["clothing"], armor: ["armor"], gear: ["gear"], program: ["program"], weapon: ["weapon"],
+    ammunition: ["ammo"], cyberware: ["cyberware", "clothing"], vehicle: ["vehicle"] };
+
+/** Exact match on the Companion's own item id (needs the Companion Items compendium). */
+function byCompanionId(item, itemType) {
+    const id = String(item?.type ?? "").toLowerCase();
+    if (!id || id === "customitem") return null;
+    const kinds = CID_KIND[itemType] ?? [];
+    return INDEX.find((e) => e.cid === id && kinds.includes(e.ckind)) ?? INDEX.find((e) => e.cid === id) ?? null;
 }
 
 /** Similarity on letter pairs (0..1), used to offer the closest items when nothing matches exactly. */
@@ -658,7 +675,10 @@ export async function importItemsV2(data, actor) {
             let entry = null;
             // (Not for plain items with a quality: "Assault Rifle" + Excellent must find "Assault Rifle (Excellent)".)
             const plainWithQuality = item.quality && item.quality !== "Standard" && !item.description;
-            if (item.name && !plainWithQuality) entry = await findItem(item.name, itemType, state, 1);
+            // Best: the Companion's own id, when the Companion Items compendium is built. Not for a weapon with a
+            // quality other than Standard: the compendium has the Standard one, the system has "(Excellent)".
+            if (!plainWithQuality && !(item.quality && item.quality !== "Standard")) entry = byCompanionId(item, itemType);
+            if (!entry && item.name && !plainWithQuality) entry = await findItem(item.name, itemType, state, 1);
             const name = extractItemName(item);
             const shown = item.name || name.charAt(0).toUpperCase() + name.slice(1);
             if (!entry) entry = await findItem(name, itemType, state, 0, shown);
