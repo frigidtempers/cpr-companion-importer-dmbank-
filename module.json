@@ -2,7 +2,7 @@
   "id": "cpr-companion-importer-dmbank",
   "title": "Cyberpunk RED Companion Importer (DM Bank)",
   "description": "Import characters and NPCs made in the Cyberpunk RED Companion (cyberpunkred.com and the mobile apps) onto DM Bank Night City Edition character and mook sheets. Based on aolkin's Cyberpunk RED Importer.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "compatibility": {
     "minimum": "13",
     "verified": "14",

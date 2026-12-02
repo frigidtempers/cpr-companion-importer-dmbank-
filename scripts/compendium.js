@@ -7,7 +7,7 @@ const PACK_ID = `world.${PACK_NAME}`;
 const { DialogV2 } = foundry.applications.api;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-const FOLDER_ORDER = ["Weapons", "Weapon Attachments", "Ammunition", "Armor", "Cyberware", "Gear", "Drugs",
+const FOLDER_ORDER = ["Weapons", "Weapon Attachments", "Ammunition", "Armor", "Clothing", "Cyberware", "Gear", "Drugs",
     "Cyberdecks", "Cyberdeck Hardware", "Programs", "Vehicles", "Vehicle Upgrades"];
 
 export function registerCompendiumSettings() {

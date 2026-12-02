@@ -49,7 +49,7 @@ Stats are written last, so Humanity matches the Companion even after Humanity Lo
 
 If your GM has a private Companion items data file (`cpr-companion-data/companion-items.json` in the Data folder),
 the module offers to build a world compendium, **Companion Items**, on the next load. It has every item in the
-Companion's catalog (weapons, armor, cyberware, gear, drugs, cyberdecks, programs, vehicles and upgrades) with the
+Companion's catalog (weapons, armor, clothing, cyberware, gear, drugs, cyberdecks, programs, vehicles and upgrades) with the
 Companion's descriptions and stats, sorted into folders. Items your system already has are copies of the system's
 own item (same mechanics), with the Companion's text. The importer then finds DLC items without asking, and knows
 which items come from the Edgerunners Mission Kit so it can offer to skip them.
