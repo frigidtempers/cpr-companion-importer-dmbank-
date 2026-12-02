@@ -54,6 +54,11 @@ Companion's descriptions and stats, sorted into folders. Items your system alrea
 own item (same mechanics), with the Companion's text. The importer then finds DLC items without asking, and knows
 which items come from the Edgerunners Mission Kit so it can offer to skip them.
 
+### Cyberpets
+
+The eight Interface RED 5 Cyberpets are also built as mook actors in a second world compendium, **Companion Cyberpets**:
+stats, HP, skills, natural attacks, armor and their cyberware installed. Drag one to the map or the Actors tab.
+
 ### Bioexotic and FantaForm packages
 
 Package items (in the compendium's *Bioexotic Packages* folder) list their cyberware. Drop one on a character and the

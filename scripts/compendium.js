@@ -4,6 +4,8 @@
 const MODULE_ID = "cpr-companion-importer-dmbank";
 const PACK_NAME = "companion-items";
 const PACK_ID = `world.${PACK_NAME}`;
+const PET_PACK_NAME = "companion-cyberpets";
+const PET_PACK_ID = `world.${PET_PACK_NAME}`;
 const { DialogV2 } = foundry.applications.api;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -43,7 +45,8 @@ export async function offerCompendium() {
     if (!game.user.isGM) return;
     const data = await loadData();
     if (!data?.items?.length) return;
-    if (game.settings.get(MODULE_ID, "companionItemsVersion") === data.version && game.packs.get(PACK_ID)) return;
+    if (game.settings.get(MODULE_ID, "companionItemsVersion") === data.version && game.packs.get(PACK_ID)
+        && (!data.actors?.length || game.packs.get(PET_PACK_ID))) return;
     const had = !!game.packs.get(PACK_ID);
     const ok = await DialogV2.confirm({
         window: { title: "Companion Items compendium" },
@@ -113,9 +116,31 @@ export async function buildCompendium({ data = null, ask = false } = {}) {
         }
     }
     await pack.configure({ locked: true });
+    const pets = data.actors?.length ? await buildActorPack(data.actors) : 0;
     await game.settings.set(MODULE_ID, "companionItemsVersion", data.version ?? "");
-    ui.notifications.info(`Companion Items: ${made} items added${failed ? `, ${failed} couldn't be added (see the console)` : ""}.`);
+    ui.notifications.info(`Companion Items: ${made} items added${failed ? `, ${failed} couldn't be added (see the console)` : ""}${pets ? `; Companion Cyberpets: ${pets} actors` : ""}.`);
     if (data.credits) console.info(`${MODULE_ID} | ${data.credits}`);
+}
+
+/** The cyberpets as mook actors in their own world compendium. */
+async function buildActorPack(actors) {
+    let pack = game.packs.get(PET_PACK_ID);
+    if (pack) {
+        await pack.configure({ locked: false });
+        const ids = (await pack.getIndex()).map((e) => e._id);
+        if (ids.length) await Actor.deleteDocuments(ids, { pack: PET_PACK_ID });
+    } else {
+        pack = await foundry.documents.collections.CompendiumCollection.createCompendium({
+            type: "Actor", label: "Companion Cyberpets", name: PET_PACK_NAME, package: "world",
+        });
+    }
+    let made = 0;
+    for (const a of actors) {
+        try { await Actor.create(foundry.utils.deepClone(a), { pack: PET_PACK_ID, keepId: true, keepEmbeddedIds: true }); made++; }
+        catch (e) { console.error(`${MODULE_ID} | couldn't add ${a.name}`, e); }
+    }
+    await pack.configure({ locked: true });
+    return made;
 }
 
 export const COMPANION_PACK = PACK_ID;
